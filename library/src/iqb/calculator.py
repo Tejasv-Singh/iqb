@@ -23,11 +23,29 @@ class IQBCalculator:
         """Sets up configuration parameters. If "None" (default), it gets the parameters from the IQB_CONFIG dict."""
         if config is None:
             self.config = IQB_CONFIG
+        elif isinstance(config, str):
+            import json
+            import os
+
+            ext = os.path.splitext(config)[1].lower()
+            if ext == ".json":
+                with open(config) as f:
+                    self.config = json.load(f)
+            elif ext in (".yaml", ".yml"):
+                try:
+                    import yaml
+                except ImportError:
+                    raise ImportError(
+                        "The 'yaml' package is required to load YAML config files. Please install it (e.g., 'pip install pyyaml')."
+                    ) from None
+                with open(config) as f:
+                    self.config = yaml.safe_load(f)
+            else:
+                raise ValueError(
+                    f"Unsupported config file extension: '{ext}'. Supported extensions are: .json, .yaml, .yml."
+                )
         else:
-            # TODO: load config data from file (json, yaml, or other format) as a dict
-            raise NotImplementedError(
-                "method for reading from configuration file other than the default not implemented"
-            )
+            raise TypeError("config must be a file path (str) or None")
 
     def print_config(self):
         """

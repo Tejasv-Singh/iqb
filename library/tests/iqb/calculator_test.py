@@ -1,5 +1,7 @@
 """Tests for the IQBCalculator score calculation module."""
 
+import json
+
 import pytest
 
 from iqb import IQB_CONFIG, IQBCalculator
@@ -24,9 +26,9 @@ class TestIQBCalculatorInitialization:
         assert iqb.config == IQB_CONFIG
 
     def test_init_with_invalid_config_raises_error(self):
-        """Test that providing a non-existent config file raises NotImplementedError."""
-        with pytest.raises(NotImplementedError):
-            IQBCalculator(config="non_existing_file.json")
+        """Test that providing an unsupported config extension raises ValueError."""
+        with pytest.raises(ValueError, match="Unsupported config file extension"):
+            IQBCalculator(config="non_existing_file.txt")
 
 
 class TestBinaryRequirementScore:
@@ -179,8 +181,47 @@ class TestIQBCalculatorMethods:
         iqb.set_config(None)
         assert iqb.config == IQB_CONFIG
 
-    def test_set_config_with_file_raises_error(self):
-        """Test that set_config raises error for file paths."""
+    def test_set_config_with_unsupported_file_raises_error(self):
+        """Test that set_config raises error for unsupported file paths."""
         iqb = IQBCalculator()
-        with pytest.raises(NotImplementedError):
-            iqb.set_config("some_file.json")
+        with pytest.raises(ValueError):
+            iqb.set_config("some_file.xml")
+
+    def test_set_config_with_json_file(self, tmp_path):
+        """Test that set_config successfully parses a JSON file."""
+        test_config = {
+            "use cases": {
+                "test_case": {
+                    "w": 1.0,
+                    "network requirements": {"latency_ms": {"w": 1.0, "threshold min": 50}},
+                }
+            }
+        }
+        config_file = tmp_path / "config.json"
+        with open(config_file, "w") as f:
+            json.dump(test_config, f)
+
+        iqb = IQBCalculator(config=str(config_file))
+        assert iqb.config == test_config
+
+    def test_set_config_with_yaml_file(self, tmp_path, monkeypatch):
+        """Test that set_config successfully parses a YAML file (if pyyaml is installed)."""
+        try:
+            import yaml
+        except ImportError:
+            pytest.skip("pyyaml is not installed")
+
+        test_config = {
+            "use cases": {
+                "test_case": {
+                    "w": 1.0,
+                    "network requirements": {"latency_ms": {"w": 1.0, "threshold min": 50}},
+                }
+            }
+        }
+        config_file = tmp_path / "config.yaml"
+        with open(config_file, "w") as f:
+            yaml.dump(test_config, f)
+
+        iqb = IQBCalculator(config=str(config_file))
+        assert iqb.config == test_config
